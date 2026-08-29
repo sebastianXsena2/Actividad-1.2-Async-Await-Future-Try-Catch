@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'dart:math';
+
+
+// CLASE PEDIDO
+
+
+class Pedido {
+  final int id;
+  final String cliente;
+  final double total;
+
+  Pedido({
+    required this.id,
+    required this.cliente,
+    required this.total,
+  });
+
+  @override
+  String toString() {
+    return 'Pedido{id: $id, cliente: $cliente, total: \$${total.toStringAsFixed(2)}}';
+  }
+}
+
+
+// EXCEPCIÓN PERSONALIZADA
+
+
+class PedidoNoEncontrado implements Exception {
+  final int id;
+
+  PedidoNoEncontrado(this.id);
+
+  @override
+  String toString() {
+    return 'PedidoNoEncontrado: No se encontró el pedido con ID $id';
+  }
+}
+
+
+// CLASE SERVICIO PEDIDOS
+
+
+class ServicioPedidos {
+  final Random _random = Random();
+
+  // Simulación de una base de datos
+  final List<Pedido> _pedidos = [
+    Pedido(
+      id: 1,
+      cliente: 'Sebastián',
+      total: 50000,
+    ),
+    Pedido(
+      id: 2,
+      cliente: 'Carlos',
+      total: 75000,
+    ),
+    Pedido(
+      id: 3,
+      cliente: 'María',
+      total: 35000,
+    ),
+    Pedido(
+      id: 4,
+      cliente: 'Laura',
+      total: 90000,
+    ),
+    Pedido(
+      id: 5,
+      cliente: 'Andrés',
+      total: 45000,
+    ),
+  ];
+
+  
+  // MÉTODO PARA BUSCAR UN PEDIDO
+  
+
+  Future<Pedido> buscarPedido(int id) async {
+    print('Buscando pedido con ID: $id...');
+
+    // Generamos un tiempo aleatorio
+    // entre 1 y 3 segundos
+    final int tiempoRespuesta = 1000 + _random.nextInt(2001);
+
+    // Simulamos la conexión con una base de datos remota
+    await Future.delayed(
+      Duration(milliseconds: tiempoRespuesta),
+    );
+
+    // Simulamos un error de conexión aleatorio
+    // Aproximadamente 20% de probabilidad
+    final bool errorConexion = _random.nextInt(5) == 0;
+
+    if (errorConexion) {
+      throw Exception(
+        'Error de conexión con la base de datos',
+      );
+    }
+
+    // Buscamos el pedido en la "base de datos"
+    final resultados = _pedidos.where(
+      (pedido) => pedido.id == id,
+    );
+
+    // Si no existe, lanzamos nuestra excepción personalizada
+    if (resultados.isEmpty) {
+      throw PedidoNoEncontrado(id);
+    }
+
+    // Retornamos el pedido encontrado
+    return resultados.first;
+  }
+
+  
+  // MÉTODO CON TIMEOUT
+  
+
+  Future<Pedido> buscarPedidoConTimeout(int id) {
+    return buscarPedido(id).timeout(
+      const Duration(seconds: 2),
+
+      onTimeout: () {
+        throw TimeoutException(
+          'La búsqueda del pedido $id tardó más de 2 segundos',
+        );
+      },
+    );
+  }
+
+  
+  // BUSCAR VARIOS PEDIDOS EN PARALELO
+  
+
+  Future<List<Pedido>> buscarVariosPedidos(
+    List<int> ids,
+  ) async {
+    
+    print('BUSCANDO VARIOS PEDIDOS EN PARALELO');
+    
+
+    // Creamos una lista de Futures
+    final List<Future<Pedido>> busquedas = ids.map(
+      (id) {
+        return buscarPedidoConTimeout(id);
+      },
+    ).toList();
+
+    // Future.wait ejecuta todas las búsquedas en paralelo
+    final List<Pedido> pedidos = await Future.wait(
+      busquedas,
+    );
+
+    return pedidos;
+  }
+}
+
+// FUNCIÓN PRINCIPAL
+
+
+void main() async {
+  final ServicioPedidos servicio = ServicioPedidos();
+
+  
+  print('SISTEMA DE BÚSQUEDA DE PEDIDOS');
+ 
+
+  
+  // BUSCAR UN PEDIDO QUE EXISTE
+  
+
+  print('\n--- EJEMPLO 1: BUSCAR PEDIDO ---');
+
+  try {
+    final Pedido pedido = await servicio.buscarPedidoConTimeout(1);
+
+    print('\nPedido encontrado correctamente:');
+    print(pedido);
+  } on PedidoNoEncontrado catch (e) {
+    print('\nERROR: $e');
+  } on TimeoutException catch (e) {
+    print('\nTIMEOUT: $e');
+  } catch (e) {
+    print('\nERROR DE CONEXIÓN: $e');
+  }
+
+  
+  // EJEMPLO 2: BUSCAR UN PEDIDO QUE NO EXISTE
+  
+
+  print('\n--- EJEMPLO 2: PEDIDO QUE NO EXISTE ---');
+
+  try {
+    final Pedido pedido = await servicio.buscarPedidoConTimeout(10);
+
+    print('\nPedido encontrado:');
+    print(pedido);
+  } on PedidoNoEncontrado catch (e) {
+    print('\nERROR: $e');
+  } on TimeoutException catch (e) {
+    print('\nTIMEOUT: $e');
+  } catch (e) {
+    print('\nERROR DE CONEXIÓN: $e');
+  }
+
+  
+  // EJEMPLO 3: BUSCAR VARIOS PEDIDOS
+  
+
+  print('\n--- EJEMPLO 3: VARIOS PEDIDOS ---');
+
+  try {
+    final List<Pedido> pedidos =
+        await servicio.buscarVariosPedidos([
+      1,
+      2,
+      3,
+      4,
+    ]);
+
+    print('PEDIDOS ENCONTRADOS');
+    
+
+    for (final Pedido pedido in pedidos) {
+      print(pedido);
+    }
+  } on PedidoNoEncontrado catch (e) {
+    print('\nERROR: $e');
+  } on TimeoutException catch (e) {
+    print('\nTIMEOUT: $e');
+  } catch (e) {
+    print('\nERROR DE CONEXIÓN: $e');
+  }
+
+  print('FIN DEL PROGRAMA');
+  
+}
